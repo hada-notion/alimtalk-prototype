@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학습 알림톡 미리보기 (시제품)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <h1 class="brand">학습 알림톡 <span class="badge-proto">시제품</span></h1>
+    <span class="brand-sub" id="academyLabel"></span>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="notice" role="note">
+    <strong>미리보기 전용 화면입니다.</strong>
+    실제 알림톡은 <b>발송되지 않으며</b> 서버에도 연결되어 있지 않습니다.
+    입력한 학생·기록·템플릿은 <b>지금 사용하는 이 브라우저(localStorage)에만</b> 저장됩니다.
+    다른 기기나 다른 브라우저에서는 보이지 않고, 브라우저 데이터를 지우면 함께 사라집니다.
+  </div>
+  <div class="notice notice-danger" id="storageError" hidden>
+    이 브라우저에서는 저장 공간을 사용할 수 없어 <b>새로고침하면 입력 내용이 사라집니다.</b>
+    (시크릿 모드이거나 브라우저 보안 설정 때문일 수 있습니다.)
+  </div>
+</div>
+
+<nav class="tabs" role="tablist" aria-label="화면 선택">
+  <div class="tabs-inner">
+    <button class="tab active" data-tab="write" role="tab">✏️ 기록 작성</button>
+    <button class="tab" data-tab="records" role="tab">📅 저장된 기록 <span class="count" id="recordCount">0</span></button>
+    <button class="tab" data-tab="students" role="tab">👤 학생 <span class="count" id="studentCount">0</span></button>
+    <button class="tab" data-tab="templates" role="tab">🧩 템플릿</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- ============ 기록 작성 ============ -->
+  <section class="panel active" id="panel-write">
+    <div class="write-grid">
+      <form class="card" id="recordForm" novalidate>
+        <div class="edit-banner" id="editBanner" hidden>
+          <span id="editBannerText"></span>
+          <button type="button" class="btn btn-sm" id="btnCancelEdit">새 기록 작성으로 전환</button>
+        </div>
+
+        <h2 class="card-title">학습 기록 입력</h2>
+
+        <div class="row-2">
+          <label class="field">
+            <span class="label">학생</span>
+            <select id="fStudent"></select>
+          </label>
+          <label class="field">
+            <span class="label">수업일 <code>#{수업일}</code></span>
+            <input type="date" id="fDate">
+          </label>
+        </div>
+        <p class="hint warn" id="noStudentHint" hidden>
+          등록된 학생이 없습니다. <button type="button" class="link" data-goto="students">학생 탭</button>에서 가상의 학생을 먼저 등록하세요.
+        </p>
+
+        <label class="field">
+          <span class="label">알림톡 템플릿</span>
+          <select id="fTemplate"></select>
+        </label>
+
+        <label class="field" data-var="학습현황">
+          <span class="label">학습현황 <code>#{학습현황}</code></span>
+          <textarea id="fStatus" rows="3" placeholder="예) 이차방정식 근의 공식 단원을 학습했습니다."></textarea>
+        </label>
+        <label class="field" data-var="과제">
+          <span class="label">과제 <code>#{과제}</code></span>
+          <textarea id="fHomework" rows="2" placeholder="예) 교재 52~55쪽 풀어오기"></textarea>
+        </label>
+        <label class="field" data-var="테스트">
+          <span class="label">테스트 <code>#{테스트}</code></span>
+          <textarea id="fTest" rows="2" placeholder="예) 단원평가 20문항 중 17문항 정답"></textarea>
+        </label>
+        <label class="field" data-var="특이사항">
+          <span class="label">특이사항 <code>#{특이사항}</code></span>
+          <textarea id="fNote" rows="2" placeholder="예) 수업 집중도가 좋았습니다."></textarea>
+        </label>
+
+        <div class="extra-wrap" id="extraWrap" hidden>
+          <p class="label">이 템플릿에만 있는 추가 변수</p>
+          <p class="hint">템플릿에 들어 있지만 위 기본 항목에는 없는 변수입니다. 값을 넣으면 미리보기에 바로 반영됩니다.</p>
+          <div id="extraFields"></div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="btnSave">이 브라우저에 기록 저장</button>
+          <button type="button" class="btn" id="btnReset">입력 내용 지우기</button>
+        </div>
+        <p class="hint">저장 버튼은 이 브라우저에만 기록을 남깁니다. 알림톡은 발송되지 않습니다.</p>
+      </form>
+
+      <aside class="preview-col" id="previewCol">
+        <div class="preview-head">
+          <h2 class="card-title">알림톡 미리보기</h2>
+          <label class="switch"><input type="checkbox" id="optHighlight" checked> 변수 강조</label>
+        </div>
+
+        <div class="phone" id="phone">
+          <div class="chat-date"><span id="pvDate"></span></div>
+          <div class="chat-row">
+            <div class="avatar" aria-hidden="true"></div>
+            <div class="chat-main">
+              <div class="channel" id="pvChannel"></div>
+              <div class="bubble-line">
+                <div class="bubble">
+                  <div class="bubble-head">알림톡 도착</div>
+                  <div class="bubble-emph" id="pvEmph">
+                    <div class="pv-sub" id="pvSub"></div>
+                    <div class="pv-title" id="pvTitle"></div>
+                  </div>
+                  <div class="pv-body" id="pvBody"></div>
+                </div>
+                <span class="chat-time" id="pvTime"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="preview-caption">미리보기는 실제 카카오톡 화면과 다를 수 있습니다.</p>
+
+        <div class="preview-meta">
+          <span id="pvCount"></span>
+          <span id="pvMissing"></span>
+        </div>
+        <button type="button" class="btn btn-block" id="btnCopy">📋 문구 복사 (발송 아님)</button>
+      </aside>
+    </div>
+    <a href="#previewCol" class="jump-preview">미리보기 보기 ↓</a>
+  </section>
+
+  <!-- ============ 저장된 기록 ============ -->
+  <section class="panel" id="panel-records">
+    <div class="card">
+      <h2 class="card-title">저장된 학습기록</h2>
+      <p class="hint">이 브라우저에 저장된 기록만 보입니다.</p>
+      <div class="filters">
+        <label class="field">
+          <span class="label">날짜</span>
+          <input type="date" id="filterDate">
+        </label>
+        <label class="field">
+          <span class="label">학생</span>
+          <select id="filterStudent"></select>
+        </label>
+        <button type="button" class="btn" id="btnFilterReset">전체 보기</button>
+      </div>
+      <div class="date-chips" id="dateChips"></div>
+    </div>
+    <div id="recordList"></div>
+  </section>
+
+  <!-- ============ 학생 ============ -->
+  <section class="panel" id="panel-students">
+    <div class="two-col">
+      <form class="card" id="studentForm" novalidate>
+        <h2 class="card-title">가상 학생 등록</h2>
+        <p class="hint">시제품이므로 실제 학생 이름 대신 가상의 이름을 사용하세요.</p>
+        <label class="field">
+          <span class="label">이름 <code>#{학생명}</code></span>
+          <input type="text" id="sName" maxlength="20" placeholder="예) 김예시" autocomplete="off">
+        </label>
+        <div class="row-2">
+          <label class="field">
+            <span class="label">학년 <code>#{학년}</code></span>
+            <select id="sGrade">
+              <option value="">선택 안 함</option>
+              <option>초4</option><option>초5</option><option>초6</option>
+              <option>중1</option><option>중2</option><option>중3</option>
+              <option>고1</option><option>고2</option><option>고3</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">반 / 메모</span>
+            <input type="text" id="sMemo" maxlength="30" placeholder="예) 화목 A반" autocomplete="off">
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">학생 등록</button>
+          <button type="button" class="btn" id="btnSampleStudents">예시 가상학생 3명 추가</button>
+        </div>
+      </form>
+      <div class="card">
+        <h2 class="card-title">등록된 학생</h2>
+        <ul class="student-list" id="studentList"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 템플릿 ============ -->
+  <section class="panel" id="panel-templates">
+    <div class="tpl-grid">
+      <div class="card">
+        <h2 class="card-title">템플릿 목록</h2>
+        <ul class="tpl-list" id="tplList"></ul>
+        <div class="stack-actions">
+          <button type="button" class="btn btn-sm" id="btnTplNew">＋ 새 템플릿</button>
+          <button type="button" class="btn btn-sm" id="btnTplCopy">복제</button>
+          <button type="button" class="btn btn-sm btn-danger-ghost" id="btnTplDelete">삭제</button>
+          <button type="button" class="btn btn-sm" id="btnTplRestore">기본 템플릿 되돌리기</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="preview-head">
+          <h2 class="card-title">템플릿 문구와 변수</h2>
+          <button type="button" class="btn btn-sm btn-primary" id="btnTplUse">이 템플릿으로 작성하기</button>
+        </div>
+        <p class="hint">입력하는 즉시 이 브라우저에 저장되고 미리보기에 반영됩니다. 변수는 <code>#{변수명}</code> 형식으로 적습니다.</p>
+
+        <label class="field">
+          <span class="label">템플릿 이름 (관리용)</span>
+          <input type="text" id="tName" maxlength="40">
+        </label>
+        <div class="row-2">
+          <label class="field">
+            <span class="label">보조문구 (제목 위 작은 글씨)</span>
+            <input type="text" id="tSub" maxlength="50">
+          </label>
+          <label class="field">
+            <span class="label">강조문구 (굵은 제목)</span>
+            <input type="text" id="tTitle" maxlength="50">
+          </label>
+        </div>
+        <label class="field">
+          <span class="label">본문 <span class="char-count" id="tBodyCount"></span></span>
+          <textarea id="tBody" rows="14"></textarea>
+        </label>
+
+        <p class="label">변수 넣기 <span class="hint-inline">(누르면 커서 위치에 들어갑니다)</span></p>
+        <div class="chip-row" id="insertChips"></div>
+
+        <p class="label">이 템플릿에서 찾은 변수</p>
+        <div class="chip-row" id="foundVars"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">학원 정보</h2>
+        <p class="hint">템플릿의 <code>#{학원명}</code>, <code>#{문의전화}</code>에 자동으로 들어갑니다.</p>
+        <label class="field">
+          <span class="label">학원명</span>
+          <input type="text" id="setAcademy" maxlength="30">
+        </label>
+        <label class="field">
+          <span class="label">문의전화</span>
+          <input type="text" id="setPhone" maxlength="20">
+        </label>
+
+        <h3 class="sub-title">자동으로 채워지는 변수</h3>
+        <table class="var-table">
+          <thead><tr><th>변수</th><th>값을 가져오는 곳</th></tr></thead>
+          <tbody id="varTable"></tbody>
+        </table>
+        <p class="hint">위 목록에 없는 변수(예: <code>#{상담일}</code>)를 템플릿에 넣으면, 기록 작성 화면에 그 변수의 입력칸이 자동으로 생깁니다.</p>
+
+        <div class="caution">
+          실제 알림톡은 카카오 검수를 통과한 템플릿과 문구가 정확히 같아야 발송됩니다.
+          여기서 고친 템플릿은 이 화면의 미리보기에만 쓰이며, 솔라피 등 발송 서비스의 템플릿은 바뀌지 않습니다.
+        </div>
+
+        <h3 class="sub-title">데이터 관리</h3>
+        <div class="stack-actions">
+          <button type="button" class="btn btn-sm" id="btnExport">백업 파일(JSON) 내려받기</button>
+          <button type="button" class="btn btn-sm btn-danger-ghost" id="btnWipe">이 브라우저의 데이터 모두 지우기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="viewDialog" class="dialog">
+  <div class="dialog-head">
+    <strong id="viewTitle"></strong>
+    <button type="button" class="icon-btn" id="btnViewClose" aria-label="닫기">✕</button>
+  </div>
+  <div class="dialog-body">
+    <div class="saved-text" id="viewText"></div>
+    <p class="hint" id="viewMeta"></p>
+  </div>
+  <div class="dialog-foot">
+    <button type="button" class="btn" id="btnViewCopy">문구 복사</button>
+    <button type="button" class="btn btn-primary" id="btnViewEdit">불러와서 수정</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
